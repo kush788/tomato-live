@@ -1,5 +1,6 @@
+
 package com.tomato.live.service;
-import com.tomato.live.exception.IdempotencyConflictException;
+
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -9,8 +10,10 @@ import com.tomato.live.dto.CreateOrderRequest;
 import com.tomato.live.dto.OrderResponse;
 import com.tomato.live.entity.Customer;
 import com.tomato.live.entity.Order;
-import com.tomato.live.entity.Payment;
+import com.tomato.live.entity.OrderStatus;
 import com.tomato.live.entity.Restaurant;
+import com.tomato.live.exception.IdempotencyConflictException;
+import com.tomato.live.exception.OrderStatusConflictException;
 import com.tomato.live.repository.CustomerRepository;
 import com.tomato.live.repository.OrderRepository;
 import com.tomato.live.repository.RestaurantRepository;
@@ -40,17 +43,14 @@ public class OrderService {
             CreateOrderRequest request,
             String idempotencyKey) {
 
-        // Serialize requests that use the same idempotency key.
         orderRepository.lockIdempotencyKey(idempotencyKey);
 
-        // Check whether this request was already processed.
         var existingOrder = orderRepository
                 .findByIdempotencyKey(idempotencyKey);
 
         if (existingOrder.isPresent()) {
             Order order = existingOrder.get();
 
-            // Ensure the same key is not reused with different data.
             boolean sameRequest =
                     order.getCustomerId().equals(request.getCustomerId())
                     && order.getRestaurantId().equals(request.getRestaurantId())
@@ -69,13 +69,11 @@ public class OrderService {
             );
         }
 
-        // Validate customer.
         Customer customer = customerRepository
                 .findById(request.getCustomerId())
                 .orElseThrow(() ->
                         new IllegalArgumentException("Customer not found"));
 
-        // Validate restaurant.
         Restaurant restaurant = restaurantRepository
                 .findById(request.getRestaurantId())
                 .orElseThrow(() ->
@@ -85,7 +83,6 @@ public class OrderService {
             throw new IllegalArgumentException("Restaurant is inactive");
         }
 
-        // Create order.
         Order order = new Order(
                 UUID.randomUUID(),
                 customer.getId(),
@@ -96,7 +93,6 @@ public class OrderService {
 
         Order savedOrder = orderRepository.save(order);
 
-        // Create pending payment in the same transaction.
         paymentService.createPendingPayment(
                 savedOrder.getId(),
                 savedOrder.getTotal()
@@ -107,6 +103,63 @@ public class OrderService {
                 savedOrder.getStatus(),
                 savedOrder.getTotal(),
                 savedOrder.getCreatedAt()
+        );
+    }
+
+    @Transactional
+    public OrderResponse updateOrderStatus(
+            UUID orderId,
+            OrderStatus newStatus) {
+
+        Order order = orderRepository.findByIdForUpdate(orderId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Order not found"));
+
+        OrderStatus currentStatus = order.getStatus();
+
+        boolean validTransition = switch (currentStatus) {
+            case PLACED ->
+                    newStatus == OrderStatus.ACCEPTED
+                    || newStatus == OrderStatus.CANCELLED;
+
+            case ACCEPTED ->
+                    newStatus == OrderStatus.READY
+                    || newStatus == OrderStatus.CANCELLED;
+
+            case READY ->
+                    newStatus == OrderStatus.PICKED_UP
+                    || newStatus == OrderStatus.CANCELLED;
+
+            case PICKED_UP ->
+                    newStatus == OrderStatus.DELIVERED;
+
+            case DELIVERED, CANCELLED -> false;
+        };
+
+        if (!validTransition) {
+            throw new OrderStatusConflictException(
+                    "Invalid order status transition: "
+                    + currentStatus + " -> " + newStatus
+            );
+        }
+
+        if (newStatus == OrderStatus.ACCEPTED
+                && !paymentService.isPaymentSuccessful(orderId)) {
+
+            throw new IllegalStateException(
+                    "Order cannot be accepted before payment succeeds"
+            );
+        }
+
+        order.setStatus(newStatus);
+
+        Order updatedOrder = orderRepository.save(order);
+
+        return new OrderResponse(
+                updatedOrder.getId(),
+                updatedOrder.getStatus(),
+                updatedOrder.getTotal(),
+                updatedOrder.getCreatedAt()
         );
     }
 }

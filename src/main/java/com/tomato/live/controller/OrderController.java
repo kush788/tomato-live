@@ -1,5 +1,6 @@
 package com.tomato.live.controller;
-
+import java.util.UUID;
+import com.tomato.live.dto.UpdateOrderStatusRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -33,5 +34,18 @@ public class OrderController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(response);
+    }
+
+    @PostMapping("/{id}/status")
+    public ResponseEntity<OrderResponse> updateOrderStatus(
+            @PathVariable UUID id,
+            @Valid @RequestBody UpdateOrderStatusRequest request) {
+
+        OrderResponse response = orderService.updateOrderStatus(
+                id,
+                request.getStatus()
+        );
+
+        return ResponseEntity.ok(response);
     }
 }

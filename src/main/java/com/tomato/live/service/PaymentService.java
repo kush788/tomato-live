@@ -41,6 +41,14 @@ public class PaymentService {
                         ));
     }
 
+    @Transactional(readOnly = true)
+    public boolean isPaymentSuccessful(UUID orderId) {
+
+        Payment payment = getPaymentByOrderId(orderId);
+
+        return payment.getStatus() == PaymentStatus.SUCCESS;
+    }
+
     @Transactional
     public void updatePaymentStatus(
             UUID orderId,

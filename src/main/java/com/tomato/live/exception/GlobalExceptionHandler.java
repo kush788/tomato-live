@@ -22,4 +22,28 @@ public class GlobalExceptionHandler {
                         "message", exception.getMessage()
                 ));
     }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<Map<String, String>> handleIllegalState(
+            IllegalStateException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "error", "BUSINESS_RULE_VIOLATION",
+                        "message", exception.getMessage()
+                ));
+    }
+
+    @ExceptionHandler(OrderStatusConflictException.class)
+    public ResponseEntity<Map<String, String>> handleOrderStatusConflict(
+            OrderStatusConflictException exception) {
+
+        return ResponseEntity
+                .status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "error", "ORDER_STATUS_CONFLICT",
+                        "message", exception.getMessage()
+                ));
+    }
 }
