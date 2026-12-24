@@ -1,5 +1,7 @@
+
 package com.tomato.live.service;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -21,7 +23,7 @@ public class PaymentService {
     @Transactional
     public Payment createPendingPayment(
             UUID orderId,
-            java.math.BigDecimal amount) {
+            BigDecimal amount) {
 
         Payment payment = new Payment(
                 UUID.randomUUID(),
@@ -43,10 +45,16 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public boolean isPaymentSuccessful(UUID orderId) {
+        Payment payment = getPaymentByOrderId(orderId);
+        return payment.getStatus() == PaymentStatus.SUCCESS;
+    }
+
+    @Transactional(readOnly = true)
+    public boolean amountMatches(UUID orderId, BigDecimal webhookAmount) {
 
         Payment payment = getPaymentByOrderId(orderId);
 
-        return payment.getStatus() == PaymentStatus.SUCCESS;
+        return payment.getAmount().compareTo(webhookAmount) == 0;
     }
 
     @Transactional
@@ -55,11 +63,27 @@ public class PaymentService {
             PaymentStatus status,
             String providerPaymentId) {
 
-        Payment payment = getPaymentByOrderId(orderId);
+        Payment payment = paymentRepository
+                .findByOrderIdForUpdate(orderId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Payment not found for order: " + orderId
+                        ));
+
+        PaymentStatus currentStatus = payment.getStatus();
+
+        if (currentStatus == status) {
+            return;
+        }
+
+        if (currentStatus != PaymentStatus.PENDING) {
+            throw new IllegalStateException(
+                    "Payment status cannot change from "
+                    + currentStatus + " to " + status
+            );
+        }
 
         payment.setStatus(status);
         payment.setProviderPaymentId(providerPaymentId);
-
-        paymentRepository.save(payment);
     }
 }

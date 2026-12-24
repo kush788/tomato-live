@@ -66,6 +66,16 @@ public class RiderOffer {
     public void setStatus(RiderOfferStatus status) {
         this.status = status;
     }
+    
+    public void reopen(Instant newExpiryTime) {
+        if (this.status != RiderOfferStatus.EXPIRED) {
+            throw new IllegalStateException(
+                    "Only expired offers can be reopened");
+        }
+
+        this.status = RiderOfferStatus.PENDING;
+        this.expiresAt = newExpiryTime;
+    }
 
     public Instant getExpiresAt() {
         return expiresAt;

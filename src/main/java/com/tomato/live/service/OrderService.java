@@ -1,6 +1,7 @@
 
 package com.tomato.live.service;
-
+import com.tomato.live.entity.DispatchOutbox;
+import com.tomato.live.repository.DispatchOutboxRepository;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -25,17 +26,20 @@ public class OrderService {
     private final CustomerRepository customerRepository;
     private final RestaurantRepository restaurantRepository;
     private final PaymentService paymentService;
+    private final DispatchOutboxRepository outboxRepository;
 
     public OrderService(
             OrderRepository orderRepository,
             CustomerRepository customerRepository,
             RestaurantRepository restaurantRepository,
-            PaymentService paymentService) {
+            PaymentService paymentService,
+            DispatchOutboxRepository outboxRepository) {
 
         this.orderRepository = orderRepository;
         this.customerRepository = customerRepository;
         this.restaurantRepository = restaurantRepository;
         this.paymentService = paymentService;
+        this.outboxRepository = outboxRepository;
     }
 
     @Transactional
@@ -152,6 +156,20 @@ public class OrderService {
         }
 
         order.setStatus(newStatus);
+        if (newStatus == OrderStatus.READY) {
+
+            String payload =
+                    "{\"orderId\":\"" + orderId + "\"}";
+
+            DispatchOutbox event = new DispatchOutbox(
+                    UUID.randomUUID(),
+                    orderId,
+                    "ORDER_READY",
+                    payload
+            );
+
+            outboxRepository.save(event);
+        }
 
         Order updatedOrder = orderRepository.save(order);
 

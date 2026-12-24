@@ -1,6 +1,6 @@
 
 package com.tomato.live.repository;
-
+import com.tomato.live.entity.OrderStatus;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,4 +29,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     List<Order> findByCustomerId(UUID customerId);
 
     List<Order> findByRestaurantId(UUID restaurantId);
+    
+    long countByAssignedRiderIdAndStatusIn(
+            UUID riderId,
+            List<OrderStatus> statuses);
 }

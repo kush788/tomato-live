@@ -25,6 +25,9 @@ public class Order {
 
     @Column(name = "restaurant_id", nullable = false)
     private UUID restaurantId;
+    
+    @Column(name = "assigned_rider_id")
+    private UUID assignedRiderId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
@@ -92,5 +95,13 @@ public class Order {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+    
+    public UUID getAssignedRiderId() {
+        return assignedRiderId;
+    }
+
+    public void setAssignedRiderId(UUID assignedRiderId) {
+        this.assignedRiderId = assignedRiderId;
     }
 }
