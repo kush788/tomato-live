@@ -1,21 +1,24 @@
-
+﻿
 package com.tomato.live.service;
-import com.tomato.live.entity.DispatchOutbox;
-import com.tomato.live.repository.DispatchOutboxRepository;
+
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.tomato.live.dto.CreateOrderRequest;
 import com.tomato.live.dto.OrderResponse;
 import com.tomato.live.entity.Customer;
+import com.tomato.live.entity.DispatchOutbox;
 import com.tomato.live.entity.Order;
 import com.tomato.live.entity.OrderStatus;
 import com.tomato.live.entity.Restaurant;
 import com.tomato.live.exception.IdempotencyConflictException;
 import com.tomato.live.exception.OrderStatusConflictException;
 import com.tomato.live.repository.CustomerRepository;
+import com.tomato.live.repository.DispatchOutboxRepository;
 import com.tomato.live.repository.OrderRepository;
 import com.tomato.live.repository.RestaurantRepository;
 
@@ -27,25 +30,34 @@ public class OrderService {
     private final RestaurantRepository restaurantRepository;
     private final PaymentService paymentService;
     private final DispatchOutboxRepository outboxRepository;
+    private final OrderTrackingService orderTrackingService;
 
     public OrderService(
             OrderRepository orderRepository,
             CustomerRepository customerRepository,
             RestaurantRepository restaurantRepository,
             PaymentService paymentService,
-            DispatchOutboxRepository outboxRepository) {
+            DispatchOutboxRepository outboxRepository,
+            OrderTrackingService orderTrackingService) {
 
         this.orderRepository = orderRepository;
         this.customerRepository = customerRepository;
         this.restaurantRepository = restaurantRepository;
         this.paymentService = paymentService;
         this.outboxRepository = outboxRepository;
+        this.orderTrackingService = orderTrackingService;
     }
 
     @Transactional
     public OrderResponse createOrder(
             CreateOrderRequest request,
             String idempotencyKey) {
+
+    if ((request.getDeliveryLatitude() == null)
+            != (request.getDeliveryLongitude() == null)) {
+        throw new IllegalArgumentException(
+                "Both delivery latitude and longitude must be provided together");
+    }
 
         orderRepository.lockIdempotencyKey(idempotencyKey);
 
@@ -58,7 +70,13 @@ public class OrderService {
             boolean sameRequest =
                     order.getCustomerId().equals(request.getCustomerId())
                     && order.getRestaurantId().equals(request.getRestaurantId())
-                    && order.getTotal().compareTo(request.getTotal()) == 0;
+                    && order.getTotal().compareTo(request.getTotal()) == 0
+                    && java.util.Objects.equals(
+                            order.getDeliveryLatitude(),
+                            request.getDeliveryLatitude())
+                    && java.util.Objects.equals(
+                            order.getDeliveryLongitude(),
+                            request.getDeliveryLongitude());
 
             if (!sameRequest) {
                 throw new IdempotencyConflictException(
@@ -94,6 +112,9 @@ public class OrderService {
                 request.getTotal(),
                 idempotencyKey
         );
+        order.setDeliveryLatitude(request.getDeliveryLatitude());
+        order.setDeliveryLongitude(request.getDeliveryLongitude());
+
 
         Order savedOrder = orderRepository.save(order);
 
@@ -107,6 +128,21 @@ public class OrderService {
                 savedOrder.getStatus(),
                 savedOrder.getTotal(),
                 savedOrder.getCreatedAt()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public OrderResponse getOrderById(UUID orderId) {
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Order not found"));
+
+        return new OrderResponse(
+                order.getId(),
+                order.getStatus(),
+                order.getTotal(),
+                order.getCreatedAt()
         );
     }
 
@@ -156,6 +192,7 @@ public class OrderService {
         }
 
         order.setStatus(newStatus);
+
         if (newStatus == OrderStatus.READY) {
 
             String payload =
@@ -173,11 +210,26 @@ public class OrderService {
 
         Order updatedOrder = orderRepository.save(order);
 
-        return new OrderResponse(
+        OrderResponse response = new OrderResponse(
                 updatedOrder.getId(),
                 updatedOrder.getStatus(),
                 updatedOrder.getTotal(),
                 updatedOrder.getCreatedAt()
         );
+
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        orderTrackingService.publish(
+                                orderId,
+                                "order-status",
+                                response
+                        );
+                    }
+                }
+        );
+
+        return response;
     }
 }

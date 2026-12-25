@@ -1,4 +1,4 @@
-
+﻿
 package com.tomato.live.entity;
 
 import java.math.BigDecimal;
@@ -25,9 +25,15 @@ public class Order {
 
     @Column(name = "restaurant_id", nullable = false)
     private UUID restaurantId;
-    
+
     @Column(name = "assigned_rider_id")
     private UUID assignedRiderId;
+
+    @Column(name = "delivery_latitude")
+    private Double deliveryLatitude;
+
+    @Column(name = "delivery_longitude")
+    private Double deliveryLongitude;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
@@ -96,12 +102,28 @@ public class Order {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
-    
+
     public UUID getAssignedRiderId() {
         return assignedRiderId;
     }
 
     public void setAssignedRiderId(UUID assignedRiderId) {
         this.assignedRiderId = assignedRiderId;
+    }
+
+    public Double getDeliveryLatitude() {
+        return deliveryLatitude;
+    }
+
+    public void setDeliveryLatitude(Double deliveryLatitude) {
+        this.deliveryLatitude = deliveryLatitude;
+    }
+
+    public Double getDeliveryLongitude() {
+        return deliveryLongitude;
+    }
+
+    public void setDeliveryLongitude(Double deliveryLongitude) {
+        this.deliveryLongitude = deliveryLongitude;
     }
 }
