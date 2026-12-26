@@ -19,6 +19,12 @@ public class DispatchOutbox {
     @Column(name = "id", nullable = false)
     private UUID id;
 
+    @Column(name = "processing_started_at")
+    private Instant processingStartedAt;
+
+    @Column(name = "processing_token")
+    private UUID processingToken;
+
     @Column(name = "aggregate_id", nullable = false)
     private UUID aggregateId;
 
@@ -66,21 +72,29 @@ public class DispatchOutbox {
     public void markProcessing() {
         this.status = "PROCESSING";
         this.attempts++;
+        this.processingStartedAt = Instant.now();
+        this.processingToken = UUID.randomUUID();
     }
 
     public void markCompleted() {
         this.status = "COMPLETED";
         this.processedAt = Instant.now();
+        this.processingStartedAt = null;
+        this.processingToken = null;
     }
 
     public void scheduleRetry(Instant retryAt) {
         this.status = "PENDING";
         this.nextAttemptAt = retryAt;
+        this.processingStartedAt = null;
+        this.processingToken = null;
     }
 
     public void markFailed() {
         this.status = "FAILED";
         this.processedAt = Instant.now();
+        this.processingStartedAt = null;
+        this.processingToken = null;
     }
 
     public UUID getId() {
@@ -117,5 +131,9 @@ public class DispatchOutbox {
 
     public Instant getNextAttemptAt() {
         return nextAttemptAt;
+    }
+
+    public UUID getProcessingToken() {
+        return processingToken;
     }
 }

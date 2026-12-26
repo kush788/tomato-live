@@ -25,31 +25,36 @@ public class DispatchOutboxProcessor {
     }
 
     @Transactional
-    public void process(UUID jobId) {
+    public void process(UUID jobId, UUID processingToken) {
 
-        DispatchOutbox job = outboxRepository.findById(jobId)
-                .orElseThrow(() ->
-                        new IllegalArgumentException("Outbox job not found"));
+        DispatchOutbox job =
+                outboxRepository.findByIdForUpdate(jobId)
+                        .orElseThrow(() ->
+                                new IllegalArgumentException(
+                                        "Outbox job not found"));
 
-        if (!"PROCESSING".equals(job.getStatus())) {
+        if (!"PROCESSING".equals(job.getStatus())
+                || job.getProcessingToken() == null
+                || !job.getProcessingToken().equals(processingToken)) {
             return;
         }
 
         try {
-        	boolean dispatched =
-        	        dispatchService.dispatchOrder(job.getAggregateId());
+            boolean dispatched =
+                    dispatchService.dispatchOrder(job.getAggregateId());
 
-        	if (dispatched) {
-        	    job.markCompleted();
-        	} else {
-        	    long retryDelaySeconds =
-        	            Math.min(300, 15L * job.getAttempts());
+            if (dispatched) {
+                job.markCompleted();
+            } else {
+                long retryDelaySeconds =
+                        Math.min(300, 15L * job.getAttempts());
 
-        	    job.scheduleRetry(
-        	            Instant.now().plusSeconds(retryDelaySeconds));
-        	}
+                job.scheduleRetry(
+                        Instant.now().plusSeconds(retryDelaySeconds));
+            }
 
         } catch (Exception exception) {
+
             if (job.getAttempts() >= 5) {
                 job.markFailed();
             } else {

@@ -3,7 +3,6 @@ package com.tomato.live.service;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,11 +21,17 @@ public class DispatchOutboxClaimService {
     }
 
     @Transactional
-    public List<UUID> claimPendingJobs(int batchSize) {
+    public List<ClaimedDispatchJob> claimPendingJobs(int batchSize) {
+
+        Instant now = Instant.now();
+        Instant cutoff = now.minusSeconds(300);
+
+        outboxRepository.recoverStaleProcessingJobs(cutoff, now);
+        outboxRepository.failExhaustedStaleJobs(cutoff, now);
 
         List<DispatchOutbox> jobs =
                 outboxRepository.findPendingJobsForUpdate(
-                        Instant.now(),
+                        now,
                         batchSize
                 );
 
@@ -35,9 +40,13 @@ public class DispatchOutboxClaimService {
         }
 
         outboxRepository.saveAll(jobs);
+        outboxRepository.flush();
 
         return jobs.stream()
-                .map(DispatchOutbox::getId)
+                .map(job -> new ClaimedDispatchJob(
+                        job.getId(),
+                        job.getProcessingToken()
+                ))
                 .toList();
     }
 }

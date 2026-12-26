@@ -1,7 +1,7 @@
+
 package com.tomato.live.service;
 
 import java.util.List;
-import java.util.UUID;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -25,11 +25,14 @@ public class DispatchWorker {
     @Scheduled(fixedDelay = 2000)
     public void processPendingJobs() {
 
-        List<UUID> jobIds =
+        List<ClaimedDispatchJob> jobs =
                 claimService.claimPendingJobs(BATCH_SIZE);
 
-        for (UUID jobId : jobIds) {
-            processor.process(jobId);
+        for (ClaimedDispatchJob job : jobs) {
+            processor.process(
+                    job.jobId(),
+                    job.processingToken()
+            );
         }
     }
 }
