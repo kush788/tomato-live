@@ -1,3 +1,4 @@
+
 package com.tomato.live.controller;
 
 import org.springframework.http.ResponseEntity;
@@ -19,7 +20,7 @@ public class SupportController {
         this.supportService = supportService;
     }
 
-    @PostMapping("/chat")
+    @PostMapping({"/ask", "/chat"})
     public ResponseEntity<SupportResponse> chat(
             @Valid @RequestBody SupportRequest request) {
 

@@ -1,3 +1,4 @@
+
 package com.tomato.live.service;
 
 import java.io.IOException;
@@ -18,14 +19,34 @@ public class OrderTrackingService {
 
         SseEmitter emitter = new SseEmitter(0L);
 
-        emitters.computeIfAbsent(
-                orderId,
-                id -> new CopyOnWriteArrayList<>()
-        ).add(emitter);
+        // Register emitter atomically for this order.
+        emitters.compute(orderId, (id, orderEmitters) -> {
+            if (orderEmitters == null) {
+                orderEmitters = new CopyOnWriteArrayList<>();
+            }
 
+            orderEmitters.add(emitter);
+            return orderEmitters;
+        });
+
+        // Clean up when the client disconnects or the connection ends.
         emitter.onCompletion(() -> removeEmitter(orderId, emitter));
+
         emitter.onTimeout(() -> removeEmitter(orderId, emitter));
+
         emitter.onError(error -> removeEmitter(orderId, emitter));
+
+        // Send an initial event to establish the SSE connection.
+        try {
+            emitter.send(
+                SseEmitter.event()
+                    .name("connected")
+                    .data("Tracking connection established for order " + orderId)
+            );
+        } catch (IOException exception) {
+            removeEmitter(orderId, emitter);
+            emitter.completeWithError(exception);
+        }
 
         return emitter;
     }
@@ -39,28 +60,29 @@ public class OrderTrackingService {
         }
 
         for (SseEmitter emitter : orderEmitters) {
+
             try {
                 emitter.send(
-                        SseEmitter.event()
-                                .name(eventName)
-                                .data(data)
+                    SseEmitter.event()
+                        .name(eventName)
+                        .data(data)
                 );
-            } catch (IOException exception) {
+
+            } catch (IOException | IllegalStateException exception) {
+
                 removeEmitter(orderId, emitter);
+                emitter.completeWithError(exception);
             }
         }
     }
 
     private void removeEmitter(UUID orderId, SseEmitter emitter) {
 
-        var orderEmitters = emitters.get(orderId);
+        emitters.computeIfPresent(orderId, (id, orderEmitters) -> {
 
-        if (orderEmitters != null) {
             orderEmitters.remove(emitter);
 
-            if (orderEmitters.isEmpty()) {
-                emitters.remove(orderId, orderEmitters);
-            }
-        }
+            return orderEmitters.isEmpty() ? null : orderEmitters;
+        });
     }
 }

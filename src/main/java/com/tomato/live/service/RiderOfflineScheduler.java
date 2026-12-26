@@ -2,14 +2,13 @@ package com.tomato.live.service;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.tomato.live.entity.Rider;
 import com.tomato.live.repository.RiderRepository;
 
 @Component
@@ -31,19 +30,14 @@ public class RiderOfflineScheduler {
 
         Instant cutoff = Instant.now().minus(60, ChronoUnit.SECONDS);
 
-        List<Rider> offlineRiders = new ArrayList<>();
+        riderRepository.markStaleRidersOffline(cutoff);
+        riderRepository.markNeverPingedRidersOffline(cutoff);
 
-        offlineRiders.addAll(
-                riderRepository
-                        .findByAvailableTrueAndLastLocationUpdateBefore(cutoff));
+        List<UUID> offlineRiderIds =
+                riderRepository.findOfflineRiderIds(cutoff);
 
-        offlineRiders.addAll(
-                riderRepository
-                        .findByAvailableTrueAndLastLocationUpdateIsNullAndCreatedAtBefore(cutoff));
-
-        for (Rider rider : offlineRiders) {
-            rider.setAvailable(false);
-            riderLocationService.removeLocation(rider.getId());
+        for (UUID riderId : offlineRiderIds) {
+            riderLocationService.removeLocation(riderId);
         }
     }
 }

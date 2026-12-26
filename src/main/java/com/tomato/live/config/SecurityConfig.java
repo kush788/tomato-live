@@ -62,10 +62,16 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers(
-                    "/api/auth/**",
-                    "/api/payments/webhook",
-                    "/api/eval/actors",
-                    "/actuator/health"
+                        "/api/auth/**",
+                        "/api/payments/webhook",
+                        "/api/eval/actors",
+                        "/actuator/health",
+                        "/docs",
+                        "/v3/api-docs/**",
+                        "/v3/api-docs.yaml",
+                        "/swagger-ui.html",
+                        "/swagger-ui/**",
+                        "/webjars/**"
                 ).permitAll()
 
                 .requestMatchers(HttpMethod.POST, "/api/orders")
