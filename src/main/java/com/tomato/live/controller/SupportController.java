@@ -1,4 +1,4 @@
-﻿package com.tomato.live.controller;
+package com.tomato.live.controller;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;

@@ -1,4 +1,4 @@
-﻿package com.tomato.live.dto;
+package com.tomato.live.dto;
 
 import java.util.UUID;
 

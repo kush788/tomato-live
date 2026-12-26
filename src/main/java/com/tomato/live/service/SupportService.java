@@ -1,4 +1,4 @@
-﻿
+
 package com.tomato.live.service;
 
 import java.util.Map;
@@ -25,6 +25,7 @@ public class SupportService {
     private final RestClient restClient;
     private final JsonMapper objectMapper;
     private final String model;
+    private final boolean groqApiKeyConfigured;
 
     public SupportService(
             OrderRepository orderRepository,
@@ -33,26 +34,32 @@ public class SupportService {
             @Value("${groq.model}") String model,
             @Value("${GROQ_API_KEY:}") String apiKey) {
 
-        this.orderRepository = orderRepository;
-        this.objectMapper = objectMapper;
-        this.model = model;
 
-        if (apiKey.isBlank()) {
-            throw new IllegalStateException(
-                    "GROQ_API_KEY environment variable is missing");
+            this.orderRepository = orderRepository;
+            this.objectMapper = objectMapper;
+            this.model = model;
+            this.groqApiKeyConfigured = !apiKey.isBlank();
+
+            RestClient.Builder builder = RestClient.builder()
+                    .baseUrl(apiUrl)
+                    .defaultHeader(HttpHeaders.CONTENT_TYPE,
+                            MediaType.APPLICATION_JSON_VALUE);
+
+            if (groqApiKeyConfigured) {
+                builder.defaultHeader(HttpHeaders.AUTHORIZATION,
+                        "Bearer " + apiKey);
+            }
+
+            this.restClient = builder.build();
         }
-
-        this.restClient = RestClient.builder()
-                .baseUrl(apiUrl)
-                .defaultHeader(HttpHeaders.AUTHORIZATION,
-                        "Bearer " + apiKey)
-                .defaultHeader(HttpHeaders.CONTENT_TYPE,
-                        MediaType.APPLICATION_JSON_VALUE)
-                .build();
-    }
 
     @Transactional(readOnly = true)
     public SupportResponse answerQuestion(SupportRequest request) {
+
+        if (!groqApiKeyConfigured) {
+            throw new IllegalStateException(
+                    "AI support is unavailable. GROQ_API_KEY is not configured.");
+        }
 
         UUID orderId = request.getOrderId();
 

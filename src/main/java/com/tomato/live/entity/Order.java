@@ -1,4 +1,4 @@
-﻿
+
 package com.tomato.live.entity;
 
 import java.math.BigDecimal;

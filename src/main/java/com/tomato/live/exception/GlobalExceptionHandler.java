@@ -46,4 +46,24 @@ public class GlobalExceptionHandler {
                         "message", exception.getMessage()
                 ));
     }
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<Map<String, String>> handleIllegalArgument(
+            IllegalArgumentException exception) {
+
+        if ("Order not found".equals(exception.getMessage())) {
+            return ResponseEntity
+                    .status(HttpStatus.NOT_FOUND)
+                    .body(Map.of(
+                            "error", "ORDER_NOT_FOUND",
+                            "message", exception.getMessage()
+                    ));
+        }
+
+        return ResponseEntity
+                .badRequest()
+                .body(Map.of(
+                        "error", "INVALID_REQUEST",
+                        "message", exception.getMessage()
+                ));
+    }
 }
