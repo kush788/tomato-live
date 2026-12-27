@@ -46,7 +46,11 @@ The application is deployed on Render. The free web service may spin down after 
 
 ## Environment Configuration
 
-Configure the following environment variables before running the application:
+Use .env.example as a reference for the environment variables required by the application.
+
+Replace the placeholder values with valid local credentials.
+
+The application does not automatically load .env files. Set environment variables through your operating system, IDE run configuration, or deployment platform.
 
 | Variable | Description |
 |---|---|
@@ -55,16 +59,15 @@ Configure the following environment variables before running the application:
 | DB_PASSWORD | PostgreSQL password |
 | REDIS_HOST | Redis hostname |
 | REDIS_PORT | Redis port |
-| JWT_SECRET | Secret used for JWT signing |
+| JWT_SECRET | JWT signing secret (at least 32 bytes) |
 | JWT_EXPIRATION_MS | JWT expiration time in milliseconds |
 | PAYMENT_WEBHOOK_SECRET | Payment webhook signing secret |
-| GROQ_API_KEY | Groq API key |
+| GROQ_API_KEY | Groq API key for AI support |
 | GROQ_MODEL | Optional Groq model override |
 | EVAL_ENABLED | Enables evaluation endpoints |
 | PORT | Application port; defaults to 8080 |
 
-Never commit API keys, passwords, or secrets to Git.
-
+Never commit .env, API keys, passwords, or production secrets to Git. The committed .env.example must contain placeholders only.
 ## Running Locally
 
 ### 1. Clone the repository
@@ -179,6 +182,27 @@ Linux / macOS:
 ./mvnw clean test
 ```
 
+### Recorded Verification Results
+
+The latest automated test run completed successfully:
+
+- 11 tests executed.
+- 0 failures.
+- 0 errors.
+- 0 skipped tests.
+- Build successful.
+
+Local concurrent order creation tests:
+
+| Concurrent Requests | Successful Requests |
+|---:|---:|
+| 10 | 10 |
+| 50 | 50 |
+| 100 | Not yet verified |
+
+These results represent local verification, not a production load benchmark. High-concurrency dispatch and sustained production performance require further testing.
+
+See [architecture.md](architecture.md) for additional testing details and known limitations.
 ## Deployment
 
 The project includes a Dockerfile for containerized deployment.

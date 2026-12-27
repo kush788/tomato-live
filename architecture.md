@@ -46,7 +46,7 @@ Login endpoint:
 ```text
 POST /api/auth/login
 ```
-## 3. High-Level Architecture
+## 4. High-Level Architecture
 
 ```text
                  CLIENT APPLICATIONS
@@ -86,7 +86,7 @@ POST /api/auth/login
       RIDER OFFERS
 ```
 
-## 4. Order Management
+## 5. Order Management
 
 The Order API supports order creation, retrieval, and status updates.
 
@@ -119,7 +119,7 @@ Order cancellation is also supported through lifecycle validation.
 
 Payment success is required before an order can progress beyond PLACED.
 
-## 5. Asynchronous Rider Dispatch
+## 6. Asynchronous Rider Dispatch
 
 Dispatch processing is separated from the HTTP order-status request.
 
@@ -138,7 +138,7 @@ The outbox uses database-backed event records and supports retry processing.
 
 Database row locking and `FOR UPDATE SKIP LOCKED` are used in dispatch processing to coordinate workers.
 
-## 6. Rider Location Management
+## 7. Rider Location Management
 
 Rider coordinates are maintained in Redis using GEO operations.
 
@@ -158,7 +158,7 @@ Rider location updates:
 
 Riders are considered offline when their location has not been refreshed within 60 seconds.
 
-## 7. Real-Time Order Tracking
+## 8. Real-Time Order Tracking
 
 The tracking API uses Server-Sent Events (SSE).
 
@@ -177,7 +177,7 @@ The current SSE implementation maintains emitter subscriptions in application me
 
 This implementation is suitable for the current single-instance application. A multi-instance deployment would need shared event distribution, such as Redis Pub/Sub or another messaging system.
 
-## 8. Delivery ETA
+## 9. Delivery ETA
 
 The ETA service calculates an approximate delivery estimate.
 
@@ -198,7 +198,7 @@ Endpoint:
 GET /api/orders/{id}/eta
 ```
 
-## 9. Payment Webhook Processing
+## 10. Payment Webhook Processing
 
 The payment webhook endpoint accepts payment events.
 
@@ -218,7 +218,7 @@ Processing includes:
 
 Webhook event processing is idempotent, preventing the same event from being applied multiple times.
 
-## 10. AI Customer Support
+## 11. AI Customer Support
 
 The support API accepts an order ID and a customer question.
 
@@ -240,7 +240,7 @@ The AI assistant is instructed to use only supplied order information and avoid 
 
 The API key is configured through the `GROQ_API_KEY` environment variable.
 
-## 11. Database Schema
+## 12. Database Schema
 
 The application uses PostgreSQL with Flyway migrations.
 
@@ -257,7 +257,7 @@ Core tables include:
 
 The order table also stores optional delivery coordinates.
 
-## 12. Reliability and Concurrency
+## 13. Reliability and Concurrency
 
 Reliability mechanisms implemented include:
 
@@ -273,7 +273,7 @@ Reliability mechanisms implemented include:
 
 Additional concurrency and load testing is required to validate behavior under high traffic.
 
-## 13. Local Infrastructure
+## 14. Local Infrastructure
 
 Docker Compose starts:
 
@@ -282,7 +282,7 @@ Docker Compose starts:
 
 Spring Boot connects to both services using configurable environment variables.
 
-## 14. Future Improvements
+## 15. Future Improvements
 
 Potential production improvements include:
 
@@ -293,7 +293,7 @@ Potential production improvements include:
 - API rate limiting and monitoring.
 - Production deployment with centralized logs and metrics.
 
-## Deployment Architecture
+## 16. Deployment Architecture
 
 The application is deployed using Render.
 
@@ -307,3 +307,44 @@ Deployment components:
 The application exposes an Actuator health endpoint for deployment health checks.
 
 The current deployment is a single application instance. In-memory SSE subscriptions are therefore not shared across multiple instances.
+
+## 17. Testing and Verification
+
+### Automated Tests
+
+The recorded automated test run completed with:
+
+- 11 tests executed.
+- 0 failures.
+- 0 errors.
+- 0 skipped tests.
+
+Run the test suite locally using `.\mvnw.cmd clean test`.
+
+### Functional Verification
+
+The following workflows have been manually verified:
+
+- Complete order lifecycle through DELIVERED.
+- Payment webhook signature verification and duplicate-event handling.
+- Rider offer creation and acceptance.
+- Server-Sent Events for order-status and rider-location updates.
+- AI customer support using the Groq API.
+
+### Local Concurrency Verification
+
+| Test | Result |
+|---|---|
+| 10 concurrent order requests | 10 successful |
+| 50 concurrent order requests | 50 successful |
+| 100 concurrent order requests | Not yet verified |
+
+These are local test results, not a production capacity benchmark.
+
+### Known Limitations
+
+- ETA uses straight-line distance and an assumed average speed, not road routing or live traffic.
+- SSE subscriptions are held in application memory and are not shared across instances.
+- AI support depends on the availability and configuration of the external Groq API.
+- High-concurrency dispatch and sustained production load require further testing.
+- Distributed event streaming, rate limiting, and centralized observability remain future improvements.
