@@ -1,13 +1,18 @@
-# Tomato Live — System Architecture
+# Tomato Live - System Architecture
 
 ## 1. Overview
 
 Tomato Live is a real-time food ordering and delivery backend built using Java 21 and Spring Boot.
 
-The system supports order management, payment validation, asynchronous rider dispatch, rider location tracking, delivery ETA estimation, and AI-powered customer support.
+The system supports order management, JWT-based authentication, payment validation, asynchronous rider dispatch, rider location tracking, delivery ETA estimation, and AI-powered customer support.
 
 The architecture uses PostgreSQL for persistent storage and Redis GEO for rider location management.
 
+### Live Deployment
+
+- **API Base URL:** https://tomato-live-api-cjap.onrender.com
+- **Swagger Documentation:** https://tomato-live-api-cjap.onrender.com/docs
+- **Health Check:** https://tomato-live-api-cjap.onrender.com/actuator/health
 ## 2. Technology Stack
 
 | Component | Technology | Responsibility |
@@ -23,6 +28,24 @@ The architecture uses PostgreSQL for persistent storage and Redis GEO for rider 
 | Build | Maven | Dependency management and tests |
 | Infrastructure | Docker Compose | Local PostgreSQL and Redis |
 
+## 3. Authentication and Authorization
+
+The application uses Spring Security and JWT-based authentication.
+
+Supported roles include:
+
+- CUSTOMER
+- RESTAURANT
+- RIDER
+- ADMIN
+
+Authenticated requests use JWT bearer tokens. Role-based authorization restricts access to protected operations.
+
+Login endpoint:
+
+```text
+POST /api/auth/login
+```
 ## 3. High-Level Architecture
 
 ```text
@@ -269,3 +292,18 @@ Potential production improvements include:
 - Automated dispatch concurrency and load testing.
 - API rate limiting and monitoring.
 - Production deployment with centralized logs and metrics.
+
+## Deployment Architecture
+
+The application is deployed using Render.
+
+Deployment components:
+
+- Docker-based Spring Boot web service.
+- Render PostgreSQL database with PostGIS enabled.
+- Render Redis-compatible Key Value service.
+- Environment-based configuration for database credentials, JWT signing, payment webhook verification, and application settings.
+
+The application exposes an Actuator health endpoint for deployment health checks.
+
+The current deployment is a single application instance. In-memory SSE subscriptions are therefore not shared across multiple instances.
