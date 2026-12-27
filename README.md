@@ -1,6 +1,14 @@
 # Tomato Live
 
-A real-time food ordering and delivery backend built using Java 21 and Spring Boot.
+A real-time food ordering and delivery backend built using Java 21 and Spring Boot, designed around reliable asynchronous rider dispatch, payment validation, and live order tracking.
+
+## Live Deployment
+
+- **Base URL:** https://tomato-live-api-cjap.onrender.com
+- **API Documentation (Swagger):** https://tomato-live-api-cjap.onrender.com/docs
+- **Health Check:** https://tomato-live-api-cjap.onrender.com/actuator/health
+
+The application is deployed on Render. The free web service may spin down after inactivity, causing a delay on the first request.
 
 ## Features
 
@@ -15,6 +23,7 @@ A real-time food ordering and delivery backend built using Java 21 and Spring Bo
 - Rider location updates through SSE.
 - Delivery ETA estimation.
 - AI-powered customer support using Groq.
+- JWT-based authentication and role-based access.
 
 ## Technology Stack
 
@@ -27,7 +36,7 @@ A real-time food ordering and delivery backend built using Java 21 and Spring Bo
 - Flyway
 - Maven
 - Groq API
-- Docker Compose
+- Docker / Docker Compose
 
 ## Prerequisites
 
@@ -46,9 +55,13 @@ Configure the following environment variables before running the application:
 | DB_PASSWORD | PostgreSQL password |
 | REDIS_HOST | Redis hostname |
 | REDIS_PORT | Redis port |
+| JWT_SECRET | Secret used for JWT signing |
+| JWT_EXPIRATION_MS | JWT expiration time in milliseconds |
 | PAYMENT_WEBHOOK_SECRET | Payment webhook signing secret |
 | GROQ_API_KEY | Groq API key |
 | GROQ_MODEL | Optional Groq model override |
+| EVAL_ENABLED | Enables evaluation endpoints |
+| PORT | Application port; defaults to 8080 |
 
 Never commit API keys, passwords, or secrets to Git.
 
@@ -93,6 +106,7 @@ The application runs at:
 
 | Method | Endpoint | Description |
 |---|---|---|
+| POST | `/api/auth/login` | Authenticate a user |
 | POST | `/api/orders` | Create an order |
 | GET | `/api/orders/{id}` | Retrieve order details |
 | POST | `/api/orders/{id}/status` | Update order status |
@@ -102,7 +116,9 @@ The application runs at:
 | GET | `/api/riders/{id}/offers` | Retrieve rider offers |
 | POST | `/api/riders/{id}/offers/{offerId}/accept` | Accept a rider offer |
 | POST | `/api/payments/webhook` | Process payment webhook |
-| POST | `/api/support/chat` | Ask the AI support assistant |
+| POST | `/api/eval/actors` | Evaluation actor endpoint |
+| POST | `/api/support/ask` | Ask the AI support assistant |
+| POST | `/api/support/chat` | Chat with the AI support assistant |
 
 Order creation requires an `Idempotency-Key` request header.
 
@@ -147,6 +163,8 @@ Example request:
 
 The assistant uses order information retrieved from the database and Groq to generate responses.
 
+A valid Groq API key must be configured for AI-powered responses.
+
 ## Running Tests
 
 Windows:
@@ -161,10 +179,21 @@ Linux / macOS:
 ./mvnw clean test
 ```
 
+## Deployment
+
+The project includes a Dockerfile for containerized deployment.
+
+The application is deployed on Render with:
+- A Docker-based web service.
+- PostgreSQL with PostGIS.
+- Redis-compatible Key Value storage.
+
+Configure the environment variables in the hosting provider rather than committing secrets to the repository.
+
 ## Project Documentation
 
 See `architecture.md` for the system architecture, components, and request flows.
 
 ## Project Status
 
-Developed as a backend engineering challenge, with a focus on asynchronous dispatch, real-time tracking, payment reliability, and AI-powered customer support.
+Developed as a backend engineering challenge, with a focus on asynchronous dispatch, real-time tracking, payment reliability, concurrency safety, and AI-powered customer support.
